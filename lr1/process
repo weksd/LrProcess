@@ -1,0 +1,80 @@
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.concurrent.TimeUnit;
+
+public class Main {
+    public static void main(String[] args) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(System.in))) {
+            System.out.println("Введите имя исполняемого файла (например, cmd.exe):");
+            String executableName = reader.readLine();
+
+            System.out.println("Введите аргументы для процесса (разделенные пробелами, если есть):");
+            String argumentsLine = reader.readLine();
+            String[] arguments = argumentsLine.split(" ");
+
+            System.out.println("Перенаправить вывод в файл? (да/нет)");
+            String redirectAnswer = reader.readLine();
+
+            File outputFile = null;
+            if (redirectAnswer.equalsIgnoreCase("да")) {
+                System.out.println("Введите путь к файлу для перенаправления вывода:");
+                String outputFilePath = reader.readLine();
+                outputFile = new File(outputFilePath);
+            }
+
+            ArrayList<String> commandList = new ArrayList<>();
+            commandList.add(executableName);
+            for (String arg : arguments) {
+                if (!arg.isEmpty()) {
+                    commandList.add(arg);
+                }
+            }
+
+            System.out.println("Команда для запуска: " + commandList);
+
+            ProcessBuilder builder = new ProcessBuilder(commandList);
+
+            if (outputFile != null) {
+                try {
+                    builder.redirectOutput(outputFile);
+                } catch (SecurityException se) {
+                    System.err.println("Ошибка доступа к файлу: " + se.getMessage());
+                    return; 
+                } catch (IllegalArgumentException iae) {
+                    System.err.println("Неверный аргумент для файла: " + iae.getMessage());
+                    return;
+                }
+            }
+
+            Process process = builder.start();
+            System.out.println("Процесс " + executableName + " запущен с PID: " + process.pid());
+
+            System.out.println("Завершить процесс? (да/нет)");
+            String killAnswer = reader.readLine();
+
+            if (killAnswer.equalsIgnoreCase("да")) {
+                process.destroyForcibly();
+                try {
+                    process.waitFor(5, TimeUnit.SECONDS);
+                    if (!process.isAlive()) {
+                        System.out.println("Процесс " + executableName + " завершен.");
+                    } else {
+                        System.out.println("Процесс " + executableName + " не удалось завершить.");
+                    }
+                } catch (InterruptedException ie) {
+                    System.err.println("Ожидание завершения прервано: " + ie.getMessage());
+                }
+
+            } else {
+                System.out.println("Процесс " + executableName + " оставлен работающим.");
+            }
+
+        } catch (IOException e) {
+            System.err.println("Ошибка: " + e.getMessage());
+        }
+    }
+}
+
